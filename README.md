@@ -1,55 +1,55 @@
-# OMR_Project
+# OMR 답안지 판독과 오류 검토
 
-Windows 32bit Python(3.10) 기반 OMR 처리/집계 애플리케이션입니다.
+여러 장의 답안지를 한꺼번에 읽을 때, 답이 비어 있거나 두 곳에 표시된 문항은 원본을 다시 확인해야 합니다. **검토할 답안지를 먼저 찾고, 같은 화면에서 원본과 판독값을 대조**할 수 있는 Windows용 프로그램을 만들었습니다.
 
-## 개발 환경 요구사항
+[검토 화면 실행](#스캐너-없이-검토-화면-실행) · [판독 코드](logic/scanner.py) · [수정 이력](logic/services/scan_service.py) · [테스트](tests/test_review_flow.py)
 
-- Windows
-- Python 3.10 32bit
+![합성 답안지의 4번 공란과 7번 중복을 왼쪽 원본과 오른쪽 판독표에서 확인합니다. 원본과 인식 필터 화면이 번갈아 표시됩니다.](docs/omr-review.webp)
 
-## 초기 세팅
+**합성 답안지로 실행한 실제 검토 화면입니다.** 왼쪽에서 원본과 인식 필터를 번갈아 볼 수 있습니다. 오른쪽 표에는 4번이 공백으로, 7번은 ①과 ④가 함께 표시된 중복으로 나타납니다.
 
-```powershell
-py -3.10-32 -m venv .venv32
-.\.venv32\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
+## 판독한 뒤에도 원본을 확인할 수 있게
 
-## 실행 방법
+1. **양식에 맞춰 읽습니다.** 이미지 폴더를 불러오거나 스캐너에서 입력받습니다. [양식 파일](resources/forms)에 정의한 위치와 기준 마크를 이용해 문항을 찾고, 각 칸에서 어두운 영역이 차지하는 비율을 계산합니다.
+2. **검토가 필요한 문항을 표시합니다.** 단일 선택 문항에서 선택한 칸이 없거나 여러 개라면 문항 번호와 사유를 보여 줍니다. 붉은 인쇄선을 제거한 인식 필터를 켜면 판독에 사용한 자국을 확인할 수 있습니다. [검토 화면](ui/scanner/popups/error_editor_base.py)에서 체크박스를 바꾸면 해당 문항의 상태와 오류 목록이 함께 바뀝니다.
+3. **수정한 값의 근거를 남깁니다.** 운영자가 원본과 대조한 후 수정본을 저장하면, [저장 로직](logic/services/scan_service.py)이 SQLite에 변경 전후 값과 작업자, 수정 시각을 남기고 점검 상태를 갱신합니다. [검토 순서](ui/scanner/handlers/review_flow.py)는 다음 미점검 답안지를 기준으로 정합니다.
 
-```powershell
-python main.py
-```
+## 스캐너 없이 검토 화면 실행
 
-## Windows 설치 파일 만들기
-
-Python 3.10 64비트와 Inno Setup 6가 설치된 Windows에서 다음 명령을 실행합니다.
+Windows에서 Python 3.10 64비트와 Python Launcher를 설치한 뒤 저장소 루트에서 PowerShell로 실행합니다.
 
 ```powershell
-.\packaging\build_installer.ps1
+py -3.10-64 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m tools.review_demo
 ```
 
-완성된 설치 파일은 `release\OMR_Project_Setup_v1.0.0.exe`에 생성됩니다. 설치 시 바탕화면 바로가기가 기본으로 만들어집니다.
+[연습 프로그램](tools/review_demo.py)이 10문항짜리 답안지 이미지를 생성하고 실제 판독 엔진과 검토 창을 엽니다. **인식 필터 보기**를 켜서 인쇄선이 사라지는 모습을 확인해 보세요. 표의 체크박스를 바꿔도 연습이 끝나면 결과는 저장되지 않습니다.
 
-## VS Code 설정
-
-- 인터프리터를 `.venv32\Scripts\python.exe`로 선택
-- 패키지 인식 문제가 있으면 `Python: Restart Language Server` 실행
-
-## 트러블슈팅
-
-### PySide2가 없다고 뜨는 경우
-
-원인: 32bit/64bit 인터프리터 불일치일 가능성이 큽니다.
-
-아래 명령으로 현재 인터프리터와 비트수를 확인하세요.
+## 전체 앱 실행
 
 ```powershell
-python -c "import struct,sys; print(struct.calcsize('P')*8); print(sys.executable)"
+.\.venv\Scripts\python.exe main.py
 ```
 
-PySide2 및 Fluent Widgets import 확인:
+1. **파일 설정 → 새 DB 생성**에서 작업 파일(`.SSDB`)을 만들고 **선택 열기**로 엽니다.
+2. **스캔 판독**에서 입력물에 맞는 양식을 고르고 **이미지 불러오기**로 스캔한 이미지 폴더를 선택합니다.
+3. **오류미확인 점검**에서 판독 결과를 대조합니다. 실제 데이터를 다룰 때는 원본과 업무 기준에 따라 담당자가 처리 여부를 결정합니다.
+
+첫 실행 시 작업 파일 목록을 관리하는 `omr_master.db`가 생성됩니다. 원본 스캔과 데이터베이스는 로컬에서 관리합니다. 장비를 연결할 경우에는 호환되는 스캐너와 드라이버가 필요합니다.
+
+## 검증 범위
 
 ```powershell
-python -c "import PySide2, qfluentwidgets; print('ok')"
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
+
+| 확인 항목 | 테스트가 확인하는 결과 |
+| --- | --- |
+| 합성 이미지 판독 | 지정한 10개 문항에서 단일 선택 8개, 공란 1개, 중복 1개를 구분합니다. |
+| 체크박스 수정 | 선택한 칸이 바뀌면 해당 문항의 상태와 남은 오류 목록이 즉시 갱신됩니다. |
+| 수정 기록 저장 | 임시 SQLite DB에서 변경 전후 값과 점검 완료 상태를 다시 읽어 확인합니다. |
+
+이 예시는 문항의 좌표를 미리 알고 있는 합성 이미지로 검증한 결과입니다. 실제 스캐너 연결, 기울어진 용지의 자동 정렬, 다양한 인쇄 품질에서의 정확도는 별도의 실물 검증이 필요합니다.
+
+[개발 환경과 설치 파일 빌드](docs/ENV_64BIT_STANDARD.md) · [양식별 판독 경로](logic/pipeline.py) · [SQLite 테이블](database.py)

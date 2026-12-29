@@ -106,3 +106,24 @@ config_local.json
 *.bak
 *.old
 *.tmp
+
+# Local workbooks, exported rows and capture sessions
+/data/
+/portfolio/
+.edge-profile/
+/TEMPFO~1/
+/qt_err.txt
+/qt_out.txt
+*.SSDB-journal
+*.SSDB-wal
+*.SSDB-shm
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+answers.csv
+roster.csv
+scoring_result.csv
+vote_count_*.csv

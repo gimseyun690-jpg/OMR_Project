@@ -378,7 +378,7 @@ class BaseErrorCorrectionDialog(QDialog):
                 chk = QCheckBox()
                 chk.setStyleSheet("QCheckBox::indicator { width: 20px; height: 20px; }")
                 chk.setChecked(choice_idx in marked)
-                chk.clicked.connect(
+                chk.toggled.connect(
                     lambda checked, r=idx, c=choice_idx: self.on_checkbox_click(r, c, checked)
                 )
                 wrapper = QWidget()
@@ -388,18 +388,17 @@ class BaseErrorCorrectionDialog(QDialog):
                 wrapper_layout.setContentsMargins(0, 0, 0, 0)
                 table.setCellWidget(row, 1 + choice_idx, wrapper)
 
-            status = self._normalize_status(data.get("status", ""))
-            if status != "정상":
-                bg_color = QColor(255, 255, 255)
-                txt_color = QColor(0, 0, 0)
-                if status == "중복":
-                    bg_color = QColor(0, 0, 255)
-                    txt_color = QColor(255, 255, 255)
-                elif status == "공백":
-                    bg_color = QColor(255, 200, 200)
-                    txt_color = QColor(255, 0, 0)
-                item_no.setBackground(bg_color)
-                item_no.setForeground(txt_color)
+            self._show_row_status(item_no, data)
+
+    def _show_row_status(self, item, data):
+        status = self._normalize_status(data.get("status", ""))
+        bg, fg = {
+            "중복": ("#DBEAFE", "#1D4ED8"),
+            "공백": ("#FFE4E6", "#BE123C"),
+        }.get(status, ("#FFFFFF", "#0F172A"))
+        item.setBackground(QColor(bg))
+        item.setForeground(QColor(fg))
+        item.setToolTip(status)
 
     def _get_active_table(self):
         if self.table_right.isVisible() and self.table_right.hasFocus():
@@ -437,12 +436,6 @@ class BaseErrorCorrectionDialog(QDialog):
         self.update_image()
         if not self.scan_results:
             return
-
-        error_logs = []
-        for data in self.scan_results:
-            status = self._normalize_status(data.get("status", ""))
-            if status and status != "정상":
-                error_logs.append(f"[{data.get('q_num', '?')}번 문항] {status} 오류")
 
         total = len(self.scan_results)
         if total > 40:
@@ -484,6 +477,15 @@ class BaseErrorCorrectionDialog(QDialog):
 
         if self._left_map:
             self.table_left.selectRow(0)
+
+        self._update_error_log()
+
+    def _update_error_log(self):
+        error_logs = []
+        for data in self.scan_results:
+            status = self._normalize_status(data.get("status", ""))
+            if status and status != "정상":
+                error_logs.append(f"[{data.get('q_num', '?')}번 문항] {status} 오류")
 
         if error_logs:
             self.lbl_log.setText("오류 내용:\n" + "\n".join(error_logs))
@@ -543,6 +545,17 @@ class BaseErrorCorrectionDialog(QDialog):
             self.scan_results[row]["status"] = "정상"
         else:
             self.scan_results[row]["status"] = "중복"
+
+        # Refresh the affected item without recreating checkboxes or losing focus.
+        for table, mapping in (
+            (self.table_left, self._left_map),
+            (self.table_mid, self._mid_map),
+            (self.table_right, self._right_map),
+        ):
+            if row in mapping:
+                self._show_row_status(table.item(mapping.index(row), 0), self.scan_results[row])
+                break
+        self._update_error_log()
 
     def batch_process(self, target_val):
         if target_val < 0 or target_val >= self.choice_count:
@@ -760,7 +773,7 @@ class BaseErrorCorrectionDialog(QDialog):
         right_min = max(580, int(total_w * 0.52))
         max_left = max(320, total_w - right_min)
         aspect = pixmap.width() / max(pixmap.height(), 1)
-        desired = int(h * aspect)
+        desired = int(h * aspect) + 3
         desired = max(320, min(max_left, desired))
 
         if desired > 0 and total_w - desired > 0:

@@ -19,8 +19,6 @@ try {
         --name "OMR_Project" `
         --icon "resources\app_icon.ico" `
         --add-data "resources;resources" `
-        --add-data "data;data" `
-        --add-data "omr_master.db;." `
         --hidden-import "twain" `
         --hidden-import "win32com.client" `
         --collect-all "qfluentwidgets" `
