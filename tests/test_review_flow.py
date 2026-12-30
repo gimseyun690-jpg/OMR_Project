@@ -26,6 +26,17 @@ class ReviewFlowTest(unittest.TestCase):
         self.image, regions = make_sheet()
         self.status, self.rows, _ = OMREngine().analyze_sheet_cv(self.image, regions)
 
+    def test_unmarked_print_does_not_trigger_choices(self):
+        paper, regions = make_sheet(blank=True)
+        self.assertEqual([len(row) for row in regions], [5] * 10)
+        _, rows, _ = OMREngine().analyze_sheet_cv(paper, regions)
+        self.assertEqual([row["marked"] for row in rows], [[] for _ in range(10)])
+        # The fourth row really contains a light stroke even though it reads as blank.
+        x, y, w, h = regions[3][1]
+        marked = self.image[y:y + h, x:x + w]
+        plain = paper[y:y + h, x:x + w]
+        self.assertLess(marked.mean(), plain.mean() - 5)
+
     def test_fixed_grid(self):
         self.assertEqual(self.status, "오류")
         self.assertEqual([row["marked"] for row in self.rows],

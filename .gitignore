@@ -123,7 +123,21 @@ config_local.json
 *.sqlite-shm
 *.sqlite3-wal
 *.sqlite3-shm
-answers.csv
-roster.csv
-scoring_result.csv
-vote_count_*.csv
+
+# Scans, local exports and worksheets can contain identifying fields.
+*.ssdb
+*.ssdb-*
+*.csv
+*.xls
+*.xlsx
+*.bmp
+*.jpg
+*.jpeg
+*.tif
+*.tiff
+*.png
+*.pdf
+!/resources/app_icon.png
+!/docs/review-before.png
+!/docs/review-after.png
+!/docs/review-filter.png
